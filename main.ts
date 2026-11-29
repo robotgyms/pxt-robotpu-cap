@@ -7,6 +7,31 @@
 //% groups='["Events", "Setup", "Vision", "Voice", "Action", "AI", "I2C Callbacks"]'
 //% helpUrl="https://robotgyms.com/pu/cognicap"
 namespace robotPuCap {
+    // ------------------------------------------------------------------
+    // Serial diagnostics gate
+    //
+    // serial.writeLine parks its fiber forever once the USB TX buffer
+    // fills and no host is draining — on an untethered robot that is a
+    // freeze, and in a watchdog/recovery path it kills the recovery too.
+    // All extension prints go through debugLog, off unless enabled.
+    let serialDebugEnabled = false;
+
+    /**
+     * Turn diagnostic serial output on or off.
+     * Off by default; messages print only while debugging.
+     */
+    //% blockId=robotpucap_serial_debug block="serial debug messages %enabled"
+    //% group="Advanced"
+    //% enabled.defl=true
+    //% weight=48
+    export function setSerialDebug(enabled: boolean): void {
+        serialDebugEnabled = enabled;
+    }
+
+    function debugLog(msg: string): void {
+        if (serialDebugEnabled) serial.writeLine(msg);
+    }
+
     // I2C addresses
     const MUX_ADDR = 112;   // 0x70
     const ESP32_ADDR = 66;  // 0x42
@@ -297,7 +322,7 @@ namespace robotPuCap {
                         if (busyHandlerFibers >= HANDLER_FIBER_MAX) {
                             if (!warnedBusyHandlers) {
                                 warnedBusyHandlers = true;
-                                serial.writeLine("cognicap: handlers wedged, dropping events");
+                                debugLog("cognicap: handlers wedged, dropping events");
                             }
                             continue;
                         }
@@ -325,17 +350,28 @@ namespace robotPuCap {
                     basic.pause(1000);
                     if (!self.enabled) break;
                     if (everOk && input.runningTime() - lastOkMs > WATCHDOG_STALL_MS) {
-                        serial.writeLine("cognicap: i2c poll stalled, resetting");
+                        // Spawn the reset fiber before printing: debugLog is
+                        // gated, but even a user-enabled writeLine can park on
+                        // a full TX buffer — recovery must not die on a print.
+                        control.inBackground(function () {
+                            basic.pause(120);
+                            control.reset();
+                        });
+                        debugLog("cognicap: i2c poll stalled, resetting");
                         basic.pause(100);
                         control.reset();
                     } else if (!everOk && input.runningTime() > 10000 && !warnedNoDevice) {
                         warnedNoDevice = true;
-                        serial.writeLine("cognicap: no i2c packets yet - is the cap connected?");
+                        debugLog("cognicap: no i2c packets yet - is the cap connected?");
                     }
                     if (busyHandlerFibers >= HANDLER_FIBER_MAX) {
                         if (wedgedSince == 0) wedgedSince = input.runningTime();
                         if (input.runningTime() - wedgedSince > WEDGED_REBOOT_MS) {
-                            serial.writeLine("cognicap: handler fibers wedged too long, resetting");
+                            control.inBackground(function () {
+                                basic.pause(120);
+                                control.reset();
+                            });
+                            debugLog("cognicap: handler fibers wedged too long, resetting");
                             basic.pause(100);
                             control.reset();
                         }
@@ -353,7 +389,7 @@ namespace robotPuCap {
             if (buf.length != SIZE) {
                 failCount += 1;
                 if (failCount == 50) {
-                    serial.writeLine("cognicap: i2c poll failing");
+                    debugLog("cognicap: i2c poll failing");
                 }
                 return;
             }
@@ -691,10 +727,10 @@ namespace robotPuCap {
     //% block="print I2C packet"
     //% group="I2C Callbacks"
     export function printI2CPacket(): void {
-        if (!cap) return;
+        if (!cap || !serialDebugEnabled) return;
         let p = cap.packet;
         if (p.type >= 0x20) {
-            serial.writeLine(
+            debugLog(
                 "obj type=" + p.type + " ver=" + p.ver + " seq=" + p.seq +
                 " flags=" + p.flags + " count=" + p.count + " score=" + p.score +
                 " x_mm=" + p.x_mm + " y_mm=" + p.y_mm + " z_mm=" + p.z_mm +
@@ -702,7 +738,7 @@ namespace robotPuCap {
                 " yaw=" + p.yaw + " pitch=" + p.pitch
             );
         } else {
-            serial.writeLine(
+            debugLog(
                 "tok type=" + p.type + " ver=" + p.ver + " seq=" + p.seq +
                 " flags=" + p.flags + " token=" + p.count + " score=" + p.score
             );

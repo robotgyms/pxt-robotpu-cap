@@ -88,5 +88,6 @@
   "robotPuCap.VoiceAction.StepRight|block": "step right",
   "robotPuCap.qrText|block": "QR text",
   "robotPuCap.onQrText|block": "on QR code text",
-  "robotPuCap.qrTextSeek|block": "QR text seek %offset"
+  "robotPuCap.qrTextSeek|block": "QR text seek %offset",
+  "robotPuCap.setSerialDebug|block": "serial debug messages %enabled"
 }

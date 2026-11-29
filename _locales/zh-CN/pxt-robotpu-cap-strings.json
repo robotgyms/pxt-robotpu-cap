@@ -70,5 +70,6 @@
   "robotPuCap.VoiceAction.StepRight|block": "右移步",
   "robotPuCap.qrText|block": "二维码文本",
   "robotPuCap.onQrText|block": "当收到二维码文本",
-  "robotPuCap.qrTextSeek|block": "二维码文本定位 %offset"
+  "robotPuCap.qrTextSeek|block": "二维码文本定位 %offset",
+  "robotPuCap.setSerialDebug|block": "串口调试信息 %enabled"
 }

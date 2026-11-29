@@ -70,5 +70,6 @@
   "robotPuCap.VoiceAction.StepRight|block": "右移步",
   "robotPuCap.qrText|block": "QR 碼文字",
   "robotPuCap.onQrText|block": "當收到 QR 碼文字",
-  "robotPuCap.qrTextSeek|block": "QR 碼文字定位 %offset"
+  "robotPuCap.qrTextSeek|block": "QR 碼文字定位 %offset",
+  "robotPuCap.setSerialDebug|block": "串列埠除錯訊息 %enabled"
 }
