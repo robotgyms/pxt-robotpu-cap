@@ -288,6 +288,7 @@ namespace robotPuCap {
             // Poll I2C packets
             control.inBackground(function () {
                 while (self.enabled) {
+                    robotPuPro.watchdogHeartbeat(robotPuPro.WD_CH_CAP);
                     // read data from ESP32-S3
                     self.read();
                     // Sample microphone for attention sound spikes
@@ -383,6 +384,7 @@ namespace robotPuCap {
         }
         stop() {
             this.enabled = false;
+            robotPuPro.watchdogRelease(robotPuPro.WD_CH_CAP);
         }
         read() {
             let buf = robotPuPro.i2cReadBuffer(ESP32_ADDR, SIZE, false);
