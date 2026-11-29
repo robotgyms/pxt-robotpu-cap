@@ -1,6 +1,6 @@
 {
     "name": "pxt-robotpu-cap",
-    "version": "0.0.45",
+    "version": "0.0.46",
     "description": "CogniCap add-on for Robot PU (BBC micro:bit V2 only). Adds ESP32-S3 vision, voice control and Q-table reinforcement learning.",
     "license": "MIT",
     "dependencies": {
@@ -8,7 +8,7 @@
         "radio": "*",
         "microphone": "*",
         "settings": "*",
-        "pxt-robotpu-pro": "github:robotgyms/pxt-robotpu#v1.1.25"
+        "pxt-robotpu-pro": "github:robotgyms/pxt-robotpu#v1.1.26"
     },
     "files": [
         "main.ts",
