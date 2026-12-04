@@ -1315,11 +1315,15 @@ namespace robotPuCap {
         robotPuPro.servoStep(robotPuPro.ServoJoint.HeadPitch, targets[5] + smoothPitch * trackGain, Math.max(2, Math.abs(smoothPitch * trackSpeed)));
     }
 
-    // Generic object follow state
+    // Generic object follow state. yaw/pitch smoothing is local to follow —
+    // sharing trackYawLocks/trackPitchLocks with headTrackObject made the head
+    // and the body chase each other (over-compensation, lost track).
     let followLastTime = 0;
     let followSpeed = 0;
     let followTurn = 0;
-    let LOST_TIMEOUT_MS = 3000;
+    let followYaw = 0;
+    let followPitch = 0;
+    let LOST_TIMEOUT_MS = 5000;
 
     /**
      * Track an object with the head and compute walk speed/turn for the target distance.
@@ -1333,19 +1337,19 @@ namespace robotPuCap {
     //% group="Action"
     //% distance.defl=150
     //% speedGain.min=0.001 speedGain.max=2 speedGain.defl=0.4
-    //% turnGain.min=-1 turnGain.max=1 turnGain.defl=0.2
-    //% decay.min=0.001 decay.max=1 decay.defl=0.76
-    export function followObject(object: CapObject, distance: number, speedGain: number = 0.4, turnGain: number = 0.2, decay: number = 0.76): void {
+    //% turnGain.min=-1 turnGain.max=1 turnGain.defl=0.07
+    //% decay.min=0.001 decay.max=1 decay.defl=0.9
+    export function followObject(object: CapObject, distance: number, speedGain: number = 0.4, turnGain: number = 0.07, decay: number = 0.9): void {
         let c = ensureCap();
         let now = input.runningTime();
-        let p = trackPitchLocks[object] || 0;
-        let y = trackYawLocks[object] || 0;
+        let y = followYaw;
+        let p = followPitch;
         if (c.detected(object)) {
             followLastTime = now;
             y = 0.9 * y + 0.1 * c.packet.yaw;
             p = 0.9 * p + 0.1 * c.packet.pitch;
-            trackYawLocks[object] = y;
-            trackPitchLocks[object] = p;
+            followYaw = y;
+            followPitch = p;
             robotPuPro.leftEyeBright(0.01);
             robotPuPro.rightEyeBright(0.01);
             followSpeed = Math.max(-6, Math.min(6, (c.packet.y_mm - distance) * speedGain));
@@ -1356,16 +1360,26 @@ namespace robotPuCap {
             // Follow through briefly when the object is temporarily out of view.
             y = y * decay;
             p = p * decay;
-            trackYawLocks[object] = y;
-            trackPitchLocks[object] = p;
+            followYaw = y;
+            followPitch = p;
             followSpeed = followSpeed * decay;
             followTurn = followTurn * decay;
-        } else {
-            // Back up to avoid overshooting.
+        } else if (now - followLastTime < 1.5 * LOST_TIMEOUT_MS) {
+            // Back up briefly to avoid overshooting — may reacquire the object.
             followSpeed = -2;
+        } else {
+            // Object is long gone: actively search instead of backing up forever.
+            robotPuPro.explore();
         }
-        // fine-tune head pitch to keep the object in the center
-        robotPuPro.setServoTrim(robotPuPro.ServoJoint.HeadPitch, p);
+        // Division of labor for keeping the object in view (proven in
+        // tutorials/object-following.md):
+        //   yaw   — the body turns (followTurn above) to center the object.
+        //           Head yaw is left to the gait; no assist.
+        //   pitch — head pitch via servo trim so the offset is baked into
+        //           every gait frame (servoStep fights the pose machine).
+        //           +10 baseline = look slightly down; p grows as the object
+        //           gets close, so the head dips automatically.
+        robotPuPro.setServoTrim(robotPuPro.ServoJoint.HeadPitch, p + 10);
         robotPuPro.walk(followSpeed, followTurn);
     }
 

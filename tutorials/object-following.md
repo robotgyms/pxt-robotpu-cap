@@ -17,8 +17,10 @@ This program is the same logic as `robotPuCap.followObject()`, written out so ev
 7. If the object is lost briefly, `followSpeed`, `followTurn`, and the smoothed angles decay by the `decay` multiplier for up to `lostTimeout` ms.
 8. Between `lostTimeout` and `1.5 * lostTimeout`, the robot backs up slowly (`followSpeed = -2`) to try to reacquire the object.
 9. After `1.5 * lostTimeout`, it calls `robotPuPro.explore()` to actively search for the object.
-10. `robotPuPro.setServoTrim(HeadPitch, smoothPitch + 10)` tilts the head to follow the object's vertical angle.
+10. `robotPuPro.setServoTrim(HeadPitch, smoothPitch + 10)` tilts the head so the object's pitch stays centred — the `+10` keeps the camera angled slightly downward toward objects on the floor. Only the body handles yaw (`followTurn`); the head never chases horizontal angle, so the measured yaw keeps the full error that drives the turn.
 11. `robotPuPro.walk(followSpeed, followTurn)` moves the robot. To scan while searching, uncomment the `searchForObject(...)` line in the loop.
+
+Don't run `headTrackObject` at the same time — it writes to the same head servos every tick, and two feedback loops correcting the same error over-compensate and lose the object.
 
 The robot stops roughly `distance` millimetres from the object. A larger `distance` stops farther away; a smaller `distance` lets it get closer.
 
@@ -98,8 +100,6 @@ basic.forever(function () {
     robotPuPro.walk(followSpeed, followTurn)
     basic.pause(5)
 })
-
-
 ```
 
 Replace `CapObject.Ball` with `CapObject.Face` or `CapObject.Goal` to follow a different object.
