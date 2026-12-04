@@ -15,8 +15,8 @@ This program is the same logic as `robotPuCap.followObject()`, written out so ev
 5. `followSpeed` is the difference between `objectY` and `distance`, clamped to `-6..6`.
 6. `followTurn` is the clamped `smoothYaw * turnGain`, smoothed with `0.8 * old + 0.2 * new`.
 7. If the object is lost briefly, `followSpeed`, `followTurn`, and the smoothed angles decay by the `decay` multiplier for up to `lostTimeout` ms.
-8. Between `lostTimeout` and `1.5 * lostTimeout`, the robot backs up slowly (`followSpeed = -2`) to try to reacquire the object.
-9. After `1.5 * lostTimeout`, it calls `robotPuPro.explore()` to actively search for the object.
+8. Between `lostTimeout` and `2.5 * lostTimeout`, the robot backs up (`followSpeed = -4`) to try to reacquire the object.
+9. After `2.5 * lostTimeout`, it calls `robotPuPro.explore()` and returns early — calling `walk()` there would fight the explore gait every tick.
 10. `robotPuPro.setServoTrim(HeadPitch, smoothPitch + 10)` tilts the head so the object's pitch stays centred — the `+10` keeps the camera angled slightly downward toward objects on the floor. Only the body handles yaw (`followTurn`); the head never chases horizontal angle, so the measured yaw keeps the full error that drives the turn.
 11. `robotPuPro.walk(followSpeed, followTurn)` moves the robot. To scan while searching, uncomment the `searchForObject(...)` line in the loop.
 
@@ -56,7 +56,7 @@ let distance = 150
 let speedGain = 0.4
 let turnGain = 0.07
 let decay = 0.9
-let lostTimeout = 5000
+let lostTimeout = 2000
 let headGain = 0.08
 let headSpeed = 8
 robotPuCap.startCogniCap()
@@ -88,17 +88,19 @@ basic.forever(function () {
         smoothPitch = smoothPitch * decay
         followSpeed = followSpeed * decay
         followTurn = followTurn * decay
-    } else if (now - followLastTime < 1.5 * lostTimeout) {
+    } else if (now - followLastTime < 2.5 * lostTimeout) {
         // back up, hopefuly to find the object again
-        followSpeed = -2
+        followSpeed = -4
     } else {
-        // lost the sight of object, explore
+        // lost the object: run explore and return early — a walk() call
+        // here would fight the explore gait every tick
         robotPuPro.explore()
+        return
     }
     // serial.writeLine("headTrim:" + smoothPitch * 0.1)
     robotPuPro.setServoTrim(robotPuPro.ServoJoint.HeadPitch, smoothPitch + 10)
     robotPuPro.walk(followSpeed, followTurn)
-    basic.pause(5)
+    basic.pause(20)
 })
 ```
 

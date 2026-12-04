@@ -32,6 +32,12 @@ namespace robotPuCap {
         if (serialDebugEnabled) serial.writeLine(msg);
     }
 
+    // Reboot-reason mark for the LED boot display — requires a pxt-robotpu
+    // release that provides markRebootReason (GPREGRET survives the reset).
+    function markRebootReason(code: number): void {
+        robotPuPro.markRebootReason(code);
+    }
+
     // I2C addresses
     const MUX_ADDR = 112;   // 0x70
     const ESP32_ADDR = 66;  // 0x42
@@ -247,6 +253,23 @@ namespace robotPuCap {
             this.valid = false;
             this.rxTime = 0;
         }
+        copyFrom(src: CogniCapPacket) {
+            this.type = src.type;
+            this.ver = src.ver;
+            this.seq = src.seq;
+            this.flags = src.flags;
+            this.count = src.count;
+            this.score = src.score;
+            this.x_mm = src.x_mm;
+            this.y_mm = src.y_mm;
+            this.z_mm = src.z_mm;
+            this.w = src.w;
+            this.h = src.h;
+            this.yaw = src.yaw;
+            this.pitch = src.pitch;
+            this.valid = src.valid;
+            this.rxTime = src.rxTime;
+        }
     }
 
     class CogniCap {
@@ -318,8 +341,8 @@ namespace robotPuCap {
             control.inBackground(function () {
                 while (self.enabled) {
                     if (eventQueueType.length > 0) {
-                        let t = eventQueueType.shift();
-                        let tok = eventQueueToken.shift();
+                        let t = eventQueueType.shift() || 0;
+                        let tok = eventQueueToken.shift() || 0;
                         if (busyHandlerFibers >= HANDLER_FIBER_MAX) {
                             if (!warnedBusyHandlers) {
                                 warnedBusyHandlers = true;
@@ -351,6 +374,9 @@ namespace robotPuCap {
                     basic.pause(1000);
                     if (!self.enabled) break;
                     if (everOk && input.runningTime() - lastOkMs > WATCHDOG_STALL_MS) {
+                        // Mark first: GPREGRET survives the reset so the next
+                        // boot can show the reason on the LED matrix.
+                        markRebootReason(1);
                         // Spawn the reset fiber before printing: debugLog is
                         // gated, but even a user-enabled writeLine can park on
                         // a full TX buffer — recovery must not die on a print.
@@ -368,6 +394,7 @@ namespace robotPuCap {
                     if (busyHandlerFibers >= HANDLER_FIBER_MAX) {
                         if (wedgedSince == 0) wedgedSince = input.runningTime();
                         if (input.runningTime() - wedgedSince > WEDGED_REBOOT_MS) {
+                            markRebootReason(2);
                             control.inBackground(function () {
                                 basic.pause(120);
                                 control.reset();
@@ -400,8 +427,24 @@ namespace robotPuCap {
             everOk = true;
             this.parse(buf);
             let p = this.packet;
+            // Cache a copy per vision type: round-robin serving means the
+            // last packet is only one type, but detection state and
+            // coordinates must stay readable for every type at once.
+            if (p.type >= 0x20) {
+                let q = objectPackets[p.type];
+                if (!q) {
+                    q = new CogniCapPacket();
+                    objectPackets[p.type] = q;
+                }
+                q.copyFrom(p);
+            }
             if (p.seq != attLastPacketSeq[p.type]) {
                 attLastPacketSeq[p.type] = p.seq;
+                // A new seq = a fresh detection sample. The cap re-serves the
+                // last packet with the same seq when nothing changed, so this
+                // timestamp is the only way to tell "object gone" apart from
+                // "same packet replayed".
+                freshRxMs[p.type] = p.rxTime;
                 if (ATTENTION_TYPES.indexOf(p.type) >= 0) {
                     let add = p.type == EVT_VOICE ? 1 : p.count;
                     attentionCount[p.type] = (attentionCount[p.type] || 0) + add;
@@ -466,8 +509,13 @@ namespace robotPuCap {
             p.valid = (p.flags & VALID) != 0;
             p.rxTime = input.runningTime();
         }
+        objectPacket(kind: number): CogniCapPacket {
+            return objectPackets[kind];
+        }
         detected(kind: number): boolean {
-            return this.enabled && this.packet.type == kind && this.packet.count > 0 && this.packet.valid;
+            let q = objectPackets[kind];
+            return this.enabled && q != null && q.count > 0 && q.valid &&
+                input.runningTime() - (freshRxMs[kind] || -100000) < DETECT_FRESH_MS;
         }
     }
 
@@ -487,6 +535,14 @@ namespace robotPuCap {
     let voiceCommandHandler: (() => void) | undefined = undefined;
     let lastVoiceCommandToken: number = -1;
     let lastEventSeq: number[] = [];
+    // rxTime of the last packet whose seq changed, per type — detection
+    // freshness signal for detected().
+    let freshRxMs: number[] = [];
+    // Last packet of each vision type, copied on receipt — lets detected()
+    // and the object* getters report every type simultaneously instead of
+    // only the type of the most recently served packet.
+    let objectPackets: CogniCapPacket[] = [];
+    const DETECT_FRESH_MS = 500;
     // Edge-trigger state for vision detection events (keyed by packet type).
     let evtDetected: boolean[] = [];
     // Voice token dedup: same token re-streamed within VOICE_REFIRE_MS is one
@@ -912,7 +968,7 @@ namespace robotPuCap {
     //% block="%object x (mm)"
     //% group="Vision"
     export function objectX(object: CapObject): number {
-        return objectField(object, () => cap.packet.x_mm);
+        return objectField(object, () => cap.objectPacket(object).x_mm);
     }
 
     /**
@@ -922,7 +978,7 @@ namespace robotPuCap {
     //% block="%object y (mm)"
     //% group="Vision"
     export function objectY(object: CapObject): number {
-        return objectField(object, () => cap.packet.y_mm);
+        return objectField(object, () => cap.objectPacket(object).y_mm);
     }
 
     /**
@@ -932,7 +988,7 @@ namespace robotPuCap {
     //% block="%object width"
     //% group="Vision"
     export function objectWidth(object: CapObject): number {
-        return objectField(object, () => cap.packet.w);
+        return objectField(object, () => cap.objectPacket(object).w);
     }
 
     /**
@@ -942,7 +998,7 @@ namespace robotPuCap {
     //% block="%object height"
     //% group="Vision"
     export function objectHeight(object: CapObject): number {
-        return objectField(object, () => cap.packet.h);
+        return objectField(object, () => cap.objectPacket(object).h);
     }
 
     /**
@@ -952,7 +1008,7 @@ namespace robotPuCap {
     //% block="%object yaw"
     //% group="Vision"
     export function objectYaw(object: CapObject): number {
-        return objectField(object, () => cap.packet.yaw);
+        return objectField(object, () => cap.objectPacket(object).yaw);
     }
 
     /**
@@ -962,7 +1018,7 @@ namespace robotPuCap {
     //% block="%object pitch"
     //% group="Vision"
     export function objectPitch(object: CapObject): number {
-        return objectField(object, () => cap.packet.pitch);
+        return objectField(object, () => cap.objectPacket(object).pitch);
     }
 
     // Voice / action token name table
@@ -1289,8 +1345,8 @@ namespace robotPuCap {
         if (c.detected(object)) {
             trackInterval[object] = now - lastSeen;
             trackLastSeen[object] = now;
-            smoothYaw = 0.5 * smoothYaw + 0.5 * c.packet.yaw;
-            smoothPitch = 0.5 * smoothPitch + 0.5 * c.packet.pitch;
+            smoothYaw = 0.5 * smoothYaw + 0.5 * c.objectPacket(object).yaw;
+            smoothPitch = 0.5 * smoothPitch + 0.5 * c.objectPacket(object).pitch;
             robotPuPro.leftEyeBright(0.05);
             robotPuPro.rightEyeBright(0.05);
         } else if (now - lastSeen < Math.min(trackInterval[object] || LOST_TIMEOUT_MS, LOST_TIMEOUT_MS)) {
@@ -1346,13 +1402,13 @@ namespace robotPuCap {
         let p = followPitch;
         if (c.detected(object)) {
             followLastTime = now;
-            y = 0.9 * y + 0.1 * c.packet.yaw;
-            p = 0.9 * p + 0.1 * c.packet.pitch;
+            y = 0.9 * y + 0.1 * c.objectPacket(object).yaw;
+            p = 0.9 * p + 0.1 * c.objectPacket(object).pitch;
             followYaw = y;
             followPitch = p;
             robotPuPro.leftEyeBright(0.01);
             robotPuPro.rightEyeBright(0.01);
-            followSpeed = Math.max(-6, Math.min(6, (c.packet.y_mm - distance) * speedGain));
+            followSpeed = Math.max(-6, Math.min(6, (c.objectPacket(object).y_mm - distance) * speedGain));
             // yaw >0 = object right, walk(+turn) = turn right, so
             // turnGain >0 steers toward the object and <0 steers away.
             followTurn = 0.8 * followTurn + 0.2 * Math.max(-1, Math.min(1, y * turnGain));
@@ -1366,10 +1422,11 @@ namespace robotPuCap {
             followTurn = followTurn * decay;
         } else if (now - followLastTime < 1.5 * LOST_TIMEOUT_MS) {
             // Back up briefly to avoid overshooting — may reacquire the object.
-            followSpeed = -2;
+            followSpeed = -4;
         } else {
             // Object is long gone: actively search instead of backing up forever.
             robotPuPro.explore();
+            return;
         }
         // Division of labor for keeping the object in view (proven in
         // tutorials/object-following.md):

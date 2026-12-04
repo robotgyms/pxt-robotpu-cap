@@ -8,7 +8,7 @@
         "radio": "*",
         "microphone": "*",
         "settings": "*",
-        "pxt-robotpu-pro": "github:robotgyms/pxt-robotpu#v1.1.35"
+        "pxt-robotpu-pro": "github:robotgyms/pxt-robotpu#v1.1.36"
     },
     "files": [
         "main.ts",
