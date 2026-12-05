@@ -1386,12 +1386,13 @@ namespace robotPuCap {
     //% distance.defl=150
     //% speedGain.min=0.001 speedGain.max=2 speedGain.defl=0.4
     //% turnGain.min=-1 turnGain.max=1 turnGain.defl=0.07
-    //% decay.min=0.001 decay.max=1 decay.defl=0.9
-    export function followObject(object: CapObject, distance: number, speedGain: number = 0.4, turnGain: number = 0.07, decay: number = 0.9): void {
+    //% decay.min=0.001 decay.max=1 decay.defl=0.99
+    export function followObject(object: CapObject, distance: number, speedGain: number = 0.4, turnGain: number = 0.07, decay: number = 0.99): void {
         let c = ensureCap();
         let now = input.runningTime();
         let y = followYaw;
         let p = followPitch;
+        let lostT = now - followLastTime;
         if (c.detected(object)) {
             followLastTime = now;
             y = 0.9 * y + 0.1 * c.packet.yaw;
@@ -1404,7 +1405,10 @@ namespace robotPuCap {
             // yaw >0 = object right, walk(+turn) = turn right, so
             // turnGain >0 steers toward the object and <0 steers away.
             followTurn = 0.8 * followTurn + 0.2 * Math.max(-1, Math.min(1, y * turnGain));
-        } else if (now - followLastTime < LOST_TIMEOUT_MS) {
+        } else if (lostT < LOST_TIMEOUT_MS *0.5) {
+            // using previous values
+            followTurn = followTurn * decay;
+        } else if (lostT < LOST_TIMEOUT_MS) {
             // Follow through briefly when the object is temporarily out of view.
             y = y * decay;
             p = p * decay;
