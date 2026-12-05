@@ -254,16 +254,38 @@ namespace robotPuCap {
             this.valid = false;
             this.rxTime = 0;
         }
+        copyInto(dst: CogniCapPacket): void {
+            dst.type = this.type;
+            dst.ver = this.ver;
+            dst.seq = this.seq;
+            dst.flags = this.flags;
+            dst.count = this.count;
+            dst.score = this.score;
+            dst.x_mm = this.x_mm;
+            dst.y_mm = this.y_mm;
+            dst.z_mm = this.z_mm;
+            dst.w = this.w;
+            dst.h = this.h;
+            dst.yaw = this.yaw;
+            dst.pitch = this.pitch;
+            dst.valid = this.valid;
+            dst.rxTime = this.rxTime;
+        }
     }
 
     class CogniCap {
         enabled: boolean;
         packet: CogniCapPacket;
+        // Last packet per vision type — the cap round-robins enabled kinds,
+        // so detected()/field getters must read per-type state or they'd
+        // only answer while the most recent packet happens to be that kind.
+        detPackets: CogniCapPacket[];
         serviceStatus: number[];
 
         constructor() {
             this.enabled = false;
             this.packet = new CogniCapPacket();
+            this.detPackets = [];
             this.serviceStatus = [];
         }
         init() {
@@ -508,9 +530,14 @@ namespace robotPuCap {
             // set fresh if the sequence number is different
             p.valid = (p.flags & VALID) != 0;
             p.rxTime = input.runningTime();
+            if (p.type >= 0x20) {
+                if (!this.detPackets[p.type]) this.detPackets[p.type] = new CogniCapPacket();
+                p.copyInto(this.detPackets[p.type]);
+            }
         }
         detected(kind: number): boolean {
-            return this.enabled && this.packet.type == kind && this.packet.count > 0 && this.packet.valid &&
+            let p = this.detPackets[kind];
+            return this.enabled && p != null && p.count > 0 && p.valid &&
                 input.runningTime() - (freshRxMs[kind] || -100000) < DETECT_FRESH_MS;
         }
     }
@@ -948,9 +975,9 @@ namespace robotPuCap {
         return ensureCap().detected(object);
     }
 
-    function objectField(object: CapObject, getter: () => number): number {
+    function objectField(object: CapObject, getter: (p: CogniCapPacket) => number): number {
         ensureCap();
-        return cap.detected(object) ? getter() : 0;
+        return cap.detected(object) ? getter(cap.detPackets[object]) : 0;
     }
 
     /**
@@ -960,7 +987,7 @@ namespace robotPuCap {
     //% block="%object x (mm)"
     //% group="Vision"
     export function objectX(object: CapObject): number {
-        return objectField(object, () => cap.packet.x_mm);
+        return objectField(object, p => p.x_mm);
     }
 
     /**
@@ -970,7 +997,7 @@ namespace robotPuCap {
     //% block="%object y (mm)"
     //% group="Vision"
     export function objectY(object: CapObject): number {
-        return objectField(object, () => cap.packet.y_mm);
+        return objectField(object, p => p.y_mm);
     }
 
     /**
@@ -980,7 +1007,7 @@ namespace robotPuCap {
     //% block="%object width"
     //% group="Vision"
     export function objectWidth(object: CapObject): number {
-        return objectField(object, () => cap.packet.w);
+        return objectField(object, p => p.w);
     }
 
     /**
@@ -990,7 +1017,7 @@ namespace robotPuCap {
     //% block="%object height"
     //% group="Vision"
     export function objectHeight(object: CapObject): number {
-        return objectField(object, () => cap.packet.h);
+        return objectField(object, p => p.h);
     }
 
     /**
@@ -1000,7 +1027,7 @@ namespace robotPuCap {
     //% block="%object yaw"
     //% group="Vision"
     export function objectYaw(object: CapObject): number {
-        return objectField(object, () => cap.packet.yaw);
+        return objectField(object, p => p.yaw);
     }
 
     /**
@@ -1010,7 +1037,7 @@ namespace robotPuCap {
     //% block="%object pitch"
     //% group="Vision"
     export function objectPitch(object: CapObject): number {
-        return objectField(object, () => cap.packet.pitch);
+        return objectField(object, p => p.pitch);
     }
 
     // Voice / action token name table
@@ -1337,8 +1364,8 @@ namespace robotPuCap {
         if (c.detected(object)) {
             trackInterval[object] = now - lastSeen;
             trackLastSeen[object] = now;
-            smoothYaw = 0.5 * smoothYaw + 0.5 * c.packet.yaw;
-            smoothPitch = 0.5 * smoothPitch + 0.5 * c.packet.pitch;
+            smoothYaw = 0.5 * smoothYaw + 0.5 * c.detPackets[object].yaw;
+            smoothPitch = 0.5 * smoothPitch + 0.5 * c.detPackets[object].pitch;
             robotPuPro.leftEyeBright(0.05);
             robotPuPro.rightEyeBright(0.05);
         } else if (now - lastSeen < Math.min(trackInterval[object] || LOST_TIMEOUT_MS, LOST_TIMEOUT_MS)) {
@@ -1387,7 +1414,7 @@ namespace robotPuCap {
     //% speedGain.min=0.001 speedGain.max=2 speedGain.defl=0.4
     //% turnGain.min=-1 turnGain.max=1 turnGain.defl=0.07
     //% decay.min=0.001 decay.max=1 decay.defl=0.99
-    export function followObject(object: CapObject, distance: number, speedGain: number = 0.4, turnGain: number = 0.07, decay: number = 0.99): void {
+    export function followObject(object: CapObject, distance: number, speedGain: number = 0.6, turnGain: number = 0.1, decay: number = 0.99): void {
         let c = ensureCap();
         let now = input.runningTime();
         let y = followYaw;
@@ -1395,13 +1422,13 @@ namespace robotPuCap {
         let lostT = now - followLastTime;
         if (c.detected(object)) {
             followLastTime = now;
-            y = 0.9 * y + 0.1 * c.packet.yaw;
-            p = 0.9 * p + 0.1 * c.packet.pitch;
+            y = 0.9 * y + 0.1 * c.detPackets[object].yaw;
+            p = 0.9 * p + 0.1 * c.detPackets[object].pitch;
             followYaw = y;
             followPitch = p;
             robotPuPro.leftEyeBright(0.01);
             robotPuPro.rightEyeBright(0.01);
-            followSpeed = Math.max(-6, Math.min(6, (c.packet.y_mm - distance) * speedGain));
+            followSpeed = Math.max(-6, Math.min(6, (c.detPackets[object].y_mm - distance) * speedGain));
             // yaw >0 = object right, walk(+turn) = turn right, so
             // turnGain >0 steers toward the object and <0 steers away.
             followTurn = 0.8 * followTurn + 0.2 * Math.max(-1, Math.min(1, y * turnGain));
