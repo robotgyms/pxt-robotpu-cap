@@ -42,6 +42,7 @@ namespace robotPuCap {
     const MUX_ADDR = 112;   // 0x70
     const ESP32_ADDR = 66;  // 0x42
     const SIZE = 18;
+    const PROTO_VER = 1;    // packet byte 1 always carries this version
 
     // Message type segments
     const EVT_IDLE = 0x00;        // 0x00-0x0F status / action / device
@@ -405,10 +406,37 @@ namespace robotPuCap {
                 }
                 return;
             }
+            // The cap pushes one packet per request into its TX FIFO; if a
+            // transfer is ever cut short (e.g. a reset mid-read) the leftover
+            // bytes stay queued and every later read lands inside a packet.
+            // buf[1] always holds the protocol version, so a wrong value
+            // means the stream drifted — drain the stale head with one
+            // oversized read to realign.
+            let off = 0;
+            if (buf[1] != PROTO_VER) {
+                // Type byte must precede the version; 0x2F leaves headroom for
+                // vision types added after 0x24 so resync can't deadlock later.
+                for (let i = 1; i < SIZE; i++) {
+                    if (buf[i] == PROTO_VER && buf[i - 1] <= 0x2F) { off = i - 1; break; }
+                }
+                if (off <= 0) {
+                    failCount += 1;
+                    return;
+                }
+                // off = stale bytes still queued; reading SIZE+off drains the
+                // tail plus exactly one whole packet that starts at wide[off].
+                let wide = robotPuPro.i2cReadBuffer(ESP32_ADDR, SIZE + off, false);
+                if (wide.length != SIZE + off || wide[off + 1] != PROTO_VER) {
+                    failCount += 1;
+                    return;   // don't parse a half-drained or wrongly aligned buf
+                }
+                debugLog("cognicap: i2c resync off=" + off);
+                buf = wide;
+            }
             failCount = 0;
             lastOkMs = input.runningTime();
             everOk = true;
-            this.parse(buf);
+            this.parse(buf, off);
             let p = this.packet;
             if (p.seq != attLastPacketSeq[p.type]) {
                 attLastPacketSeq[p.type] = p.seq;
@@ -443,7 +471,7 @@ namespace robotPuCap {
             // QR text chunks are consumed here, not dispatched per-chunk —
             // an event fires only once a full payload is reassembled.
             if (p.type == EVT_QR_TEXT) {
-                qrTextChunk(buf, p);
+                qrTextChunk(buf, p, off);
                 return;
             }
             // Vision events are edge-triggered: the cap streams packets every
@@ -459,23 +487,23 @@ namespace robotPuCap {
             // never block the I2C poll fiber.
             enqueueEvent(p.type, p.count);
         }
-        parse(buf: Buffer) {
+        parse(buf: Buffer, off: number) {
             let p = this.packet;
-            p.type = buf[0];
-            p.ver = buf[1];
-            p.seq = buf[2];
-            p.flags = buf[3];
-            p.count = buf[4];
-            p.score = buf[5];
+            p.type = buf[off];
+            p.ver = buf[off + 1];
+            p.seq = buf[off + 2];
+            p.flags = buf[off + 3];
+            p.count = buf[off + 4];
+            p.score = buf[off + 5];
             p.x_mm = p.y_mm = p.z_mm = p.w = p.h = p.yaw = p.pitch = 0;
-            if (p.type >= 0x20) {
-                p.x_mm = i16(buf, 6);
-                p.y_mm = i16(buf, 8);
-                p.z_mm = i16(buf, 10);
-                p.w = u16(buf, 12);
-                p.h = u16(buf, 14);
-                p.yaw = i8(buf[16]);
-                p.pitch = i8(buf[17]);
+            if (p.type >= 0x20 && off + 18 <= buf.length) {
+                p.x_mm = i16(buf, off + 6);
+                p.y_mm = i16(buf, off + 8);
+                p.z_mm = i16(buf, off + 10);
+                p.w = u16(buf, off + 12);
+                p.h = u16(buf, off + 14);
+                p.yaw = i8(buf[off + 16]);
+                p.pitch = i8(buf[off + 17]);
             }
             // set fresh if the sequence number is different
             p.valid = (p.flags & VALID) != 0;
@@ -807,7 +835,7 @@ namespace robotPuCap {
     let qrComplete = false;
     let qrDecodedText = "";
 
-    function qrTextChunk(buf: Buffer, p: CogniCapPacket): void {
+    function qrTextChunk(buf: Buffer, p: CogniCapPacket, off: number): void {
         if (p.count != qrTextId || p.score != qrTextTotal) {
             // New text version: start a fresh reassembly buffer.
             qrTextId = p.count;
@@ -818,7 +846,7 @@ namespace robotPuCap {
             qrComplete = false;
         }
         if (qrTextTotal <= 0) return;
-        let offset = buf[6];
+        let offset = buf[off + 6];
         if (offset >= qrTextTotal) return;
         let n = Math.min(11, qrTextTotal - offset);
         let ci = Math.floor(offset / 11);
@@ -827,7 +855,7 @@ namespace robotPuCap {
             qrFilled += n;
         }
         for (let i = 0; i < n; i++) {
-            qrTextBuf.setNumber(NumberFormat.UInt8LE, offset + i, buf[7 + i]);
+            qrTextBuf.setNumber(NumberFormat.UInt8LE, offset + i, buf[off + 7 + i]);
         }
         if (qrFilled >= qrTextTotal && !qrComplete) {
             // Fire once per (text_id, total_len); the cap re-streams chunks
