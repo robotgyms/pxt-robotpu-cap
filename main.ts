@@ -1448,11 +1448,17 @@ namespace robotPuCap {
             followPitch = p;
             followSpeed = followSpeed * decay;
             followTurn = followTurn * decay;
-        } else if (now - followLastTime < 1.5 * LOST_TIMEOUT_MS) {
+        } else if (now - followLastTime < 2.0 * LOST_TIMEOUT_MS) {
             // Back up briefly to avoid overshooting — may reacquire the object.
             followSpeed = -4;
         } else {
             // Object is long gone: actively search instead of backing up forever.
+            // Clear motion state so a stale speed/turn doesn't carry into
+            // the next detection. Report a far distance rather than 0 —
+            // 0 reads as "overshot" and would drive callers backward.
+            followSpeed = 0;
+            followTurn = 0;
+            followDistance = 10000;
             robotPuPro.explore();
             return followDistance;
         }
