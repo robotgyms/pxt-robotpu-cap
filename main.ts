@@ -201,7 +201,7 @@ namespace robotPuCap {
         //% block="step right"
         StepRight = 36,
         //% block="bye bye"
-        ByeBye = 39
+        ByeBye = 45
     }
 
     /**
