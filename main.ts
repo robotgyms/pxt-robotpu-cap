@@ -1412,9 +1412,9 @@ namespace robotPuCap {
     //% group="Action"
     //% distance.defl=150
     //% speedGain.min=0.001 speedGain.max=2 speedGain.defl=0.6
-    //% turnGain.min=-1 turnGain.max=1 turnGain.defl=0.1
+    //% turnGain.min=-1 turnGain.max=1 turnGain.defl=0.15
     //% decay.min=0.001 decay.max=1 decay.defl=0.99
-    export function followObject(object: CapObject, distance: number, speedGain: number = 0.6, turnGain: number = 0.1, decay: number = 0.99): void {
+    export function followObject(object: CapObject, distance: number, speedGain: number = 0.6, turnGain: number = 0.15, decay: number = 0.99): void {
         let c = ensureCap();
         let now = input.runningTime();
         let y = followYaw;
