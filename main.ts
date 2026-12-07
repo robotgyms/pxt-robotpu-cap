@@ -1393,6 +1393,7 @@ namespace robotPuCap {
     // Generic object follow state. yaw/pitch smoothing is local to follow —
     // sharing trackYawLocks/trackPitchLocks with headTrackObject made the head
     // and the body chase each other (over-compensation, lost track).
+    let followDistance = 0;
     let followLastTime = 0;
     let followSpeed = 0;
     let followTurn = 0;
@@ -1407,14 +1408,15 @@ namespace robotPuCap {
      * @param speedGain multiplier for forward speed based on distance error. If < 0, it will avoid objects
      * @param turnGain multiplier for turning based on yaw error. If < 0, it will avoid objects
      * @param decay follow-through decay multiplier while the object is temporarily out of view
+     * @return slant distance to the object in millimetres (0 if never detected)
      */
-    //% block="follow %object at %distance mm with speed gain %speedGain, turn gain %turnGain and decay %decay"
+    //% block="follow %object at %distance mm with speed gain %speedGain, turn gain %turnGain and decay %decay and get distance"
     //% group="Action"
     //% distance.defl=150
     //% speedGain.min=0.001 speedGain.max=2 speedGain.defl=0.6
     //% turnGain.min=-1 turnGain.max=1 turnGain.defl=0.15
     //% decay.min=0.001 decay.max=1 decay.defl=0.99
-    export function followObject(object: CapObject, distance: number, speedGain: number = 0.6, turnGain: number = 0.15, decay: number = 0.99): void {
+    export function followObject(object: CapObject, distance: number, speedGain: number = 0.6, turnGain: number = 0.15, decay: number = 0.99): number {
         let c = ensureCap();
         let now = input.runningTime();
         let y = followYaw;
@@ -1428,7 +1430,10 @@ namespace robotPuCap {
             followPitch = p;
             robotPuPro.leftEyeBright(0.01);
             robotPuPro.rightEyeBright(0.01);
-            followSpeed = Math.max(-6, Math.min(6, (c.detPackets[object].y_mm - distance) * speedGain));
+            // True slant distance — y_mm alone under-reads off-axis objects.
+            let pk = c.detPackets[object];
+            followDistance = Math.round(Math.sqrt(pk.x_mm * pk.x_mm + pk.y_mm * pk.y_mm));
+            followSpeed = Math.max(-6, Math.min(6, (followDistance - distance) * speedGain));
             // yaw >0 = object right, walk(+turn) = turn right, so
             // turnGain >0 steers toward the object and <0 steers away.
             followTurn = 0.8 * followTurn + 0.2 * Math.max(-1, Math.min(1, y * turnGain));
@@ -1449,7 +1454,7 @@ namespace robotPuCap {
         } else {
             // Object is long gone: actively search instead of backing up forever.
             robotPuPro.explore();
-            return;
+            return followDistance;
         }
         // Division of labor for keeping the object in view (proven in
         // tutorials/object-following.md):
@@ -1461,6 +1466,32 @@ namespace robotPuCap {
         //           gets close, so the head dips automatically.
         robotPuPro.setServoTrim(robotPuPro.ServoJoint.HeadPitch, p + 10);
         robotPuPro.walk(followSpeed, followTurn);
+        return followDistance;
+    }
+
+    /**
+     * Same as followObject but used as a statement — keeps the classic
+     * block shape so existing projects need no value slot.
+     */
+    //% block="follow %object at %distance mm with speed gain %speedGain, turn gain %turnGain and decay %decay"
+    //% group="Action"
+    //% distance.defl=150
+    //% speedGain.min=0.001 speedGain.max=2 speedGain.defl=0.6
+    //% turnGain.min=-1 turnGain.max=1 turnGain.defl=0.15
+    //% decay.min=0.001 decay.max=1 decay.defl=0.99
+    //% weight=84
+    export function follow(object: CapObject, distance: number, speedGain: number = 0.6, turnGain: number = 0.15, decay: number = 0.99): void {
+        followObject(object, distance, speedGain, turnGain, decay);
+    }
+
+    /**
+     * The last measured slant distance to the followed object in millimetres,
+     * or 0 if it has never been detected.
+     */
+    //% block="follow distance"
+    //% group="Vision"
+    export function lastFollowDistance(): number {
+        return followDistance;
     }
 
     // Head search pattern for lost object

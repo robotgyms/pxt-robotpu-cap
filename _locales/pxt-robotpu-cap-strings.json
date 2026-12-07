@@ -89,5 +89,8 @@
   "robotPuCap.qrText|block": "QR text",
   "robotPuCap.onQrText|block": "on QR code text",
   "robotPuCap.qrTextSeek|block": "QR text seek %offset",
-  "robotPuCap.setSerialDebug|block": "serial debug messages %enabled"
+  "robotPuCap.setSerialDebug|block": "serial debug messages %enabled",
+  "robotPuCap.lastFollowDistance|block": "follow distance",
+  "robotPuCap.followObject|block": "follow %object at %distance mm with speed gain %speedGain, turn gain %turnGain and decay %decay and get distance",
+  "robotPuCap.follow|block": "follow %object at %distance mm with speed gain %speedGain, turn gain %turnGain and decay %decay"
 }

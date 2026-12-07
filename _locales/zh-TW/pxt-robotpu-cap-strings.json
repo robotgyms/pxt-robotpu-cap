@@ -71,5 +71,8 @@
   "robotPuCap.qrText|block": "QR 碼文字",
   "robotPuCap.onQrText|block": "當收到 QR 碼文字",
   "robotPuCap.qrTextSeek|block": "QR 碼文字定位 %offset",
-  "robotPuCap.setSerialDebug|block": "串列埠除錯訊息 %enabled"
+  "robotPuCap.setSerialDebug|block": "串列埠除錯訊息 %enabled",
+  "robotPuCap.lastFollowDistance|block": "跟隨距離",
+  "robotPuCap.followObject|block": "跟隨 %object 距離 %distance mm 速度增益 %speedGain 轉向增益 %turnGain 衰減 %decay 並回傳距離",
+  "robotPuCap.follow|block": "跟隨 %object 距離 %distance mm 速度增益 %speedGain 轉向增益 %turnGain 衰減 %decay"
 }
