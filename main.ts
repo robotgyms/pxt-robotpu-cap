@@ -1441,7 +1441,8 @@ namespace robotPuCap {
             followTurn = 0.8 * followTurn + 0.2 * Math.max(-1, Math.min(1, y * turnGain));
         } else if (lostT < LOST_TIMEOUT_MS *0.5) {
             // using previous values
-            followTurn = followTurn * decay;
+            robotPuPro.sonarScan();
+            robotPuPro.setExploreParam(false);
         } else if (lostT < LOST_TIMEOUT_MS) {
             // Follow through briefly when the object is temporarily out of view.
             y = y * decay;
@@ -1450,18 +1451,24 @@ namespace robotPuCap {
             followPitch = p;
             followSpeed = followSpeed * decay;
             followTurn = followTurn * decay;
-        } else if (now - followLastTime < 2.0 * LOST_TIMEOUT_MS) {
+            robotPuPro.sonarScan();
+            robotPuPro.setExploreParam(false);
+        } else if (lostT < 2.0 * LOST_TIMEOUT_MS) {
             // Back up briefly to avoid overshooting — may reacquire the object.
             followSpeed = -4;
+            robotPuPro.sonarScan();
+            robotPuPro.setExploreParam(false);
         } else {
-            // Object is long gone: actively search instead of backing up forever.
+            // Object is long gone: actively search instead of backing up
+            // forever. Push mode (steer into obstacles = shove the ball) for
+            // the first stretch, then normal obstacle-avoiding wander.
             // Clear motion state so a stale speed/turn doesn't carry into
             // the next detection. Report a far distance rather than 0 —
             // 0 reads as "overshot" and would drive callers backward.
             followSpeed = 0;
             followTurn = 0;
             followDistance = 10000;
-            robotPuPro.explore();
+            robotPuPro.explore(lostT >= 3.0 * LOST_TIMEOUT_MS);
             return followDistance;
         }
         // Division of labor for keeping the object in view (proven in
