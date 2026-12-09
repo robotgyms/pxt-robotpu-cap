@@ -26,16 +26,17 @@ tutlabel:
 	python3 tools/label_tutorial_snippets.py
 
 # Compile all full-program tutorial snippets in one pxt build.
-# Snippets referencing packages outside this repo's deps are skipped.
+# External-package snippets are stubbed (robotpuVoice) or skipped
+# (billy.; extend with --skip-ns).
 tutcode:
-	python3 tools/check_tutorial_code.py $(PXTARGS) --skip-ns robotpuVoice.
+	python3 tools/check_tutorial_code.py $(PXTARGS)
 
 # MakeCode extension-approval checklist (required files, package config,
 # jsdoc coverage). Warns don't fail; missing files/config do.
 extreview:
 	python3 tools/check_extension.py
 
-test: checkpkgcfg build tutcode extreview
+test: checkpkgcfg tutlabel build tutcode extreview
 
 release: test
 	@test -n "$(VERSION)" || (echo "Usage: make release VERSION=v*.*.**" && exit 1)
