@@ -36,7 +36,7 @@ tutcode:
 extreview:
 	python3 tools/check_extension.py
 
-test: checkpkgcfg tutlabel build tutcode extreview
+test: install checkpkgcfg tutlabel build tutcode extreview
 
 release: test
 	@test -n "$(VERSION)" || (echo "Usage: make release VERSION=v*.*.**" && exit 1)

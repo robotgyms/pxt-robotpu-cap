@@ -24,6 +24,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    from check_tutorial_code import EXTERNAL_STUBS
+except ImportError:
+    EXTERNAL_STUBS = {}
 CHECK_LANGS = {"typescript", "javascript", "ts", "blocks"}
 
 TS_KEYWORDS = set("""
@@ -67,6 +72,15 @@ def collect_globals():
     names.update("""basic input music radio pins serial control led game
         images loops bluetooth devices robotPuPro pupro pxsim Math
         randint Buffer msgpack console""".split())
+    # names provided by EXTERNAL_STUBS (external packages the checker stubs
+    # for) — snippets using them are full programs compiled against the stub
+    stub_decl = re.compile(
+        r"^(?:enum|namespace|interface|class|type|const|let|var|function)\s+([A-Za-z_$][\w$]*)")
+    for stub in EXTERNAL_STUBS.values():
+        for line in stub.splitlines():
+            m = stub_decl.match(line)
+            if m:
+                names.add(m.group(1))
     return names
 
 
