@@ -1,0 +1,28 @@
+name: MakeCode CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # release-tag check in make extreview needs history
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install PXT CLI
+        run: npm install -g pxt
+
+      # pxt.json validation, extension + test.ts compile, extension-review
+      # checklist, and tutorial snippet compilation — same as local `make test`.
+      - name: Run checks
+        run: make test
