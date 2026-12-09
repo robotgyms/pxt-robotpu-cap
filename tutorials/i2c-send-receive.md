@@ -78,7 +78,7 @@ The micro:bit can write small command buffers to the ESP32-S3:
 
 `main.ts` already implements the I2C parsing and service management, so use the exposed `robotPuCap` blocks instead of re-implementing `pins.i2cReadBuffer`.
 
-```typescript
+```typescript-fragment
 robotPuCap.startCogniCap();
 
 // React to a detected face and read the parsed fields.

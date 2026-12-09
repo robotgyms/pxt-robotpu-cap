@@ -152,7 +152,7 @@ basic.forever(function () {
             stateTimeOut() 
             break
         case 4: // follow Ball
-            robotPuCap.followObject(robotPuCap.CapObject.Ball, 150, 0.4, 0.2, 0.7)
+            robotPuCap.followObject(robotPuCap.CapObject.Ball, 150, 0.6, 0.15, 0.99)
             cuteTalk(500)
             stateTimeOut() // if nobody cheer up, it will time out
             break

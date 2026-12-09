@@ -20,8 +20,8 @@ robotPuCap.enableDetections([robotPuCap.CapObject.Ball])
 
 basic.forever(function () {
     if (robotPuCap.objectDetected(robotPuCap.CapObject.Ball)) {
-        robotPuCap.followObject(robotPuCap.CapObject.Ball, 150, 0.4, 0.2, 0.76)
-        if (robotPuCap.objectY(robotPuCap.CapObject.Ball) < 200) {
+        let dist = robotPuCap.followObject(robotPuCap.CapObject.Ball, 150, 0.6, 0.15, 0.99)
+        if (dist < 200) {
             robotPuPro.start(robotPuPro.Action.Kick, 1)
         }
     } else {
@@ -34,7 +34,7 @@ basic.forever(function () {
 ## How it works
 
 1. `follow` chases the ball and holds ~150 mm — the same loop as [Simple Ball Following](simple-ball-following.md).
-2. `objectY` is the ball's forward distance: under 200 mm the robot is close enough to kick, so it runs `start kick for 1 step`.
+2. `follow` returns the ball's slant distance: under 200 mm the robot is close enough to kick, so it runs `start kick for 1 step`.
 3. `search for` sweeps the head while the ball is missing.
 
 ## Try it

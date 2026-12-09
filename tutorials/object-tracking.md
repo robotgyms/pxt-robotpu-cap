@@ -100,7 +100,7 @@ basic.forever(function () {
 
 To track a different object, replace every `robotPuCap.CapObject.Face` with `robotPuCap.CapObject.Ball` or `robotPuCap.CapObject.Goal` in the `if` and the `objectYaw` / `objectPitch` calls:
 
-```typescript
+```typescript-fragment
 if (robotPuCap.objectDetected(robotPuCap.CapObject.Ball)) {
     yaw = robotPuCap.objectYaw(robotPuCap.CapObject.Ball)
     pitch = robotPuCap.objectPitch(robotPuCap.CapObject.Ball)
@@ -109,7 +109,7 @@ if (robotPuCap.objectDetected(robotPuCap.CapObject.Ball)) {
 
 or
 
-```typescript
+```typescript-fragment
 if (robotPuCap.objectDetected(robotPuCap.CapObject.Goal)) {
     yaw = robotPuCap.objectYaw(robotPuCap.CapObject.Goal)
     pitch = robotPuCap.objectPitch(robotPuCap.CapObject.Goal)

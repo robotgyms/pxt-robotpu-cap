@@ -179,7 +179,7 @@ basic.forever(function () {
 
 Instead of one `on any voice command` handler plus dictionaries, you can register a dedicated `on voice command %action` block per token — more blocks, but each command gets its own hat:
 
-```typescript
+```typescript-fragment
 robotPuCap.onVoiceAction(robotPuCap.VoiceAction.Attention, function () {
     attentive = true
     // same attention logic as above

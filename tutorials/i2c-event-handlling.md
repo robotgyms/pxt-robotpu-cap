@@ -52,7 +52,7 @@ robotPuCap.onVoiceAction(robotPuCap.VoiceAction.Stop, function () {
 
 ## Example: raw message handler
 
-```typescript
+```typescript-fragment
 robotPuCap.startCogniCap();
 
 robotPuCap.onI2CMessage(0x10, function () {

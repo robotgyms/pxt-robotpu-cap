@@ -31,7 +31,7 @@ Build a walkie-talkie robot that follows a person's face with its head, walks to
    - The head is stepped toward `currentYaw - smoothYaw * trackGain` and `currentPitch + smoothPitch * trackGain` with a speed proportional to `trackSpeed`.
 5. If the face is lost for less than the larger of the last detection interval or `lostTimeout` (5000 ms), the smoothed angles, `walkSpeed`, and `walkTurn` decay by `0.95`, the eyes blink once, and the robot keeps walking.
 6. If the face is lost for longer than that but less than `2 * lostTimeout`, the head is recentred (`smoothYaw = 0`, `smoothPitch = 0`), the eyes blink twice, and the robot stands still.
-7. After `2 * lostTimeout`, the robot calls `robotPuPro.explore()` to look around and blinks five times to show it is searching.
+7. After `2 * lostTimeout`, the robot calls `robotPuPro.explore(true)` to look around and blinks five times to show it is searching.
 8. There is a small chance each loop (`randint(0, 3000) == 1`) that the robot logs the battery level.
 
 ## Blocks used
@@ -192,7 +192,7 @@ basic.forever(function () {
         robotPuPro.blink(2)
         robotPuPro.stand()
     } else {
-        robotPuPro.explore()
+        robotPuPro.explore(true)
         // eyes so bright to look for you
         robotPuPro.blink(5)
     }

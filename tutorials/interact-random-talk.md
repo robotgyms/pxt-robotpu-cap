@@ -28,7 +28,7 @@ Make Robot PU track your face with its head, dance while it sees you, and occasi
    - The head is stepped toward `currentYaw - smoothYaw * trackGain` and `currentPitch + smoothPitch * trackGain` with a speed proportional to `trackSpeed`.
 5. If the face is lost for less than the last measured detection interval, the smoothed angles decay by `0.95` and the eyes blink once. The robot keeps dancing.
 6. If the face is lost for longer than the last detection interval but less than `lostTimeout` (3000 ms), the head is recentred (`smoothYaw = 0`, `smoothPitch = 0`), the eyes blink twice, and the robot stands still.
-7. After `lostTimeout`, the robot calls `robotPuPro.explore()` to look around and blinks five times to show it is searching.
+7. After `lostTimeout`, the robot calls `robotPuPro.explore(true)` to look around and blinks five times to show it is searching.
 
 ## Blocks used
 
@@ -176,7 +176,7 @@ basic.forever(function () {
         robotPuPro.blink(2)
         robotPuPro.stand()
     } else {
-        robotPuPro.explore()
+        robotPuPro.explore(true)
         // eyes so bright to look for you
         robotPuPro.blink(5)
     }

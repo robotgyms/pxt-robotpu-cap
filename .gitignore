@@ -9,3 +9,7 @@ package-lock.json
 # IDE and system files
 .idea/
 .DS_Store
+
+# Python
+__pycache__/
+*.pyc
