@@ -27,6 +27,9 @@ Switch to the **JavaScript** editor and paste:
 
 ```typescript
 robotPuCap.startCogniCap()
+robotPuCap.onVoiceAction(robotPuCap.VoiceAction.Laugh, function () {
+   display.showImage(images.Happy)
+})
 robotPuCap.onObjectDetected(robotPuCap.CapObject.Face, function () {
     robotPuPro.start(robotPuPro.Action.Jump, 2)
 })

@@ -12,7 +12,7 @@ CogniCap is an ESP32-S3 AI camera + microphone add-on that snaps onto Robot PU's
 
 - **A robot that sees you** — face detection and head tracking keep PU's eyes on you ([face interaction](tutorials/face-interaction.md), [object tracking](tutorials/object-tracking.md))
 - **A soccer striker** — find the ball, dribble, and kick at the goal ([ball following](tutorials/ball-following.md), [soccer game](tutorials/soccer-game.md))
-- **A voice-controlled companion** — wake word plus 29 built-in voice commands ([voice command](tutorials/voice-command.md))
+- **A voice-controlled companion** — wake word plus 35+ built-in voice commands, including step left/right, photo/video capture, and bye-bye ([voice command](tutorials/voice-command.md))
 - **A robot with a personality** — voice commands, attention counters and phrase tables give it character ([heuristic persona](tutorials/huristic-persona.md))
 - **And more** — walkie-talkie chat, object following, watch-sitting; see all [tutorials](tutorials/)
 
@@ -20,7 +20,8 @@ CogniCap is an ESP32-S3 AI camera + microphone add-on that snaps onto Robot PU's
 
 CogniCap runs all the AI on its own ESP32-S3, so the micro:bit stays free to drive the robot:
 
-- **Eyes that see**: the OV5640 camera detects faces, balls, and goals on-device — no cloud, no app, no Wi-Fi. New objects plug into the same generic blocks.
+- **Eyes that see**: the OV5640 camera detects faces, balls, goals, and QR cards on-device — no cloud, no app, no Wi-Fi. New objects plug into the same generic blocks.
+- **A photographer**: `record`, `video`, and `photo` voice commands capture media to CogniCap's own microSD slot.
 - **Ears that listen**: WakeNet wake-word plus MultiNet command recognition give hands-free control — say "kick" and PU kicks.
 - **A brain that learns**: the built-in Q-table turns your reactions into rewards, so PU develops a personality the more you play.
 - **Instant upgrades**: head tracking, object following, and searching are single blocks — what would take pages of servo code is one `head track` or `follow` block.
@@ -31,7 +32,7 @@ CogniCap's base has **two standard adaptor holes** — snap it onto Robot PU's h
 
 ## About Robot PU
 
-[Robot PU](https://robotgyms.com/pu) is a programmable, self-balancing biped robot powered by the BBC micro:bit. It walks, dances, kicks, avoids obstacles on its own, and expresses itself through its glowing LED eyes.
+[Robot PU](https://robotgyms.com/pu) is a programmable, self-balancing humanoid robot powered by the BBC micro:bit. It walks, dances, kicks, avoids obstacles on its own, and expresses itself through its glowing LED eyes.
 
 - **[Buy the Robot PU kit on Amazon →](https://www.amazon.com/Robot-Programmable-Interactive-Upgradable-Self-Balancing/dp/B0DR8RGVXN)**
 - Free learning content: [Manual](https://robotgyms.com/courses/the-story-of-pu-book-1-pair-up/) · [Tutorials](https://github.com/robotgyms/pxt-robotpu/tree/main/tutorials/README.md) · [Games](https://robotgyms.com/courses/the-story-of-pu-book-2-games/) · [Classes](https://robotgyms.com/courses/the-story-of-pu-book-3-growth) · [Upgrade projects](https://robotgyms.com/courses/the-story-of-pu-book-4-journey/)
@@ -48,11 +49,13 @@ CogniCap's base has **two standard adaptor holes** — snap it onto Robot PU's h
 2. In [MakeCode for micro:bit](https://makecode.microbit.org/), open **Extensions** and paste `https://github.com/robotgyms/pxt-robotpu-cap`.
 3. Add a `start CogniCap` block plus any tracking or voice block — flash, and PU sees the world.
 
+   Prefer not to write code yet? Generate the whole program in plain English with [RobotGyms AI Studio](https://robotgyms.com/ai-studio/) — it produces validated MakeCode using these exact blocks, and its "Teach Me" tutor explains every line.
+
 ## How it works
 
 `pxt-robotpu-cap` is a MakeCode extension for the BBC micro:bit V2 that drives the **CogniCap** AI cap. It adds:
 
-- **AI vision** (face, soccer ball, soccer goal detection, and any future objects through the same generic API)
+- **AI vision** (face, soccer ball, soccer goal, and QR card detection — plus any future objects through the same generic API)
 - **Voice commands** through WakeNet wake-word and MultiNet command recognition
 - **Reinforcement learning** Q-table code built into CogniCap; together with the micro:bit RL code, Robot PU develops its own personality after you interact with it for a while
 - **High-level tracking and following** with generic `headTrackObject`, `followObject`, and `searchForObject` blocks
@@ -81,6 +84,7 @@ Open MakeCode, add this extension, and look for the **CogniCap** category.
 ### Events
 
 - `on %object detected` — run code when the selected object is newly detected.
+- `on QR code text` — run code when a QR card's text is fully received; use `QR text` inside.
 - `on voice command %action` — run code for a specific voice command token.
 - `on wake word` — run code when the wake word is heard.
 - `on any voice command` — run code for every recognised voice command; use `last voice command` inside.
@@ -101,6 +105,8 @@ Open MakeCode, add this extension, and look for the **CogniCap** category.
 - `last object confidence` — confidence byte from the latest packet.
 - `last object valid` — whether the latest packet carries a fresh detection.
 - `enable detections %objects` — enable several detection services at once.
+- `QR text` — decoded text of the last QR card.
+- `QR text seek %offset` — re-read the QR text starting at a byte offset.
 
 ### Voice
 
@@ -111,7 +117,7 @@ Open MakeCode, add this extension, and look for the **CogniCap** category.
 - `latest voice command` — the recognised command string, when available.
 
 The `VoiceAction` enum contains the words the ESP32-S3 can learn with MultiNet:
-`rest`, `go`, `back`, `stop`, `jump`, `kick`, `sing`, `talk`, `dance`, `left`, `right`, `straight`, `wake up`, `walk`, `walk backward`, `turn left`, `turn right`, `explore`, `sit`, `stand`, `laugh`, `cry`, `scream`, `funny`, `blink`, `greet`, `drive`, `calibrate`, `duck`, plus `attention` (the `p u` / `pew` attention prefix, token 30).
+`rest`, `go`, `back`, `stop`, `jump`, `kick`, `sing`, `talk`, `dance`, `left`, `right`, `straight`, `wake up`, `walk`, `walk backward`, `turn left`, `turn right`, `explore`, `sit`, `stand`, `laugh`, `cry`, `scream`, `funny`, `blink`, `greet`, `drive`, `calibrate`, `duck`, `attention` (the `p u` / `pew` attention prefix, token 30), `record`, `video`, `photo` (capture to the on-board microSD slot), `step left`, `step right`, and `bye bye` (token 45).
 
 ### Learning
 
@@ -133,6 +139,8 @@ The `VoiceAction` enum contains the words the ESP32-S3 can learn with MultiNet:
 
 - `head track %object with gain %trackGain and speed %trackSpeed` — keep the head centred on the object.
 - `follow %object at %distance mm with speed gain %speedGain, turn gain %turnGain and decay %decay` — drive Robot PU toward the object while keeping the target distance.
+- `follow %object at %distance mm with speed gain %speedGain, turn gain %turnGain and decay %decay and get distance` — the same follow behaviour as a reporter: returns the slant distance to the object in mm (`10000` when the object is lost) — useful as a "close enough to kick" trigger.
+- `follow distance` — the last slant distance measured by `follow` (`0` if never detected).
 - `search for %object` — scan the head to reacquire a lost object.
 
 ## Example: Face tracking
@@ -152,7 +160,7 @@ basic.forever(function () {
 robotPuCap.startCogniCap();
 
 basic.forever(function () {
-    robotPuCap.followObject(robotPuCap.CapObject.Ball, 150, 0.4, 0.2);
+    robotPuCap.followObject(robotPuCap.CapObject.Ball, 150, 0.6, 0.15);
     basic.pause(5);
 });
 ```
@@ -166,8 +174,8 @@ basic.forever(function () {
     let ballSeen = robotPuCap.objectDetected(robotPuCap.CapObject.Ball);
     let goalSeen = robotPuCap.objectDetected(robotPuCap.CapObject.Goal);
     if (ballSeen && goalSeen) {
-        robotPuCap.followObject(robotPuCap.CapObject.Ball, 150, 0.4, 0.2);
-        if (robotPuCap.objectY(robotPuCap.CapObject.Ball) < 200) {
+        let dist = robotPuCap.followObject(robotPuCap.CapObject.Ball, 150, 0.6, 0.15);
+        if (dist < 200) {
             let goalYaw = Math.atan2(
                 robotPuCap.objectX(robotPuCap.CapObject.Goal),
                 robotPuCap.objectY(robotPuCap.CapObject.Goal)
@@ -176,7 +184,7 @@ basic.forever(function () {
             if (Math.abs(goalYaw) < 15) robotPuPro.kick();
         }
     } else if (ballSeen) {
-        robotPuCap.followObject(robotPuCap.CapObject.Ball, 150, 0.4, 0.2);
+        robotPuCap.followObject(robotPuCap.CapObject.Ball, 150, 0.6, 0.15);
     } else {
         robotPuCap.searchForObject(robotPuCap.CapObject.Ball);
         robotPuPro.walk(0, 1);
@@ -230,7 +238,7 @@ Before release, review everything against the BBC MakeCode extension approval re
 
 All version numbers must start with a `v`, for example `v1.0.42`:
 
-```
+```bash
 make release VERSION="v0.0.2"
 ```
 
