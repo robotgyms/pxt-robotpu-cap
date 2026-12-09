@@ -38,6 +38,33 @@ TEST_TS = ROOT / "test.ts"
 CHECK_LANGS = {"typescript", "javascript", "ts", "blocks"}
 SKIP_NS = ("billy.",)  # external packages not in this repo's dependencies (extend with --skip-ns)
 
+# Stubs for external packages used by tutorial snippets — snippets referencing
+# these are still compiled (with the stub) instead of skipped. Keys are the
+# namespace prefix as it appears in code.
+EXTERNAL_STUBS = {
+    # github:robotgyms/pxt-robotpu-voice
+    "robotpuVoice.": """
+enum VoicePreset { RobotPU = 0, Sam = 1, elf = 2, LittleRobot = 3 }
+enum SingNote { C4 = 1, D4, E4, F4, G4, A4, B4, C5, D5, E5, F5, G5, A5, B5 }
+namespace robotpuVoice {
+    export function say(text: string): void {}
+    export function sayPlayable(text: string): any { return 0 }
+    export function sing(text: string): void {}
+    export function singPhonemes(phonemes: string): void {}
+    export function singPhonemesPlayable(phonemes: string): any { return 0 }
+    export function singNote(note: SingNote, syllable: string, hold: number): void {}
+    export function singNotePlayable(note: SingNote, syllable: string, duration: number): any { return 0 }
+    export function singRest(hold: number): void {}
+    export function singRestPlayable(duration: number): any { return 0 }
+    export function rest(ms: number): void {}
+    export function setVoice(preset: VoicePreset): void {}
+    export function setVolume(volume: number): void {}
+    export function setSingTempo(tempo: number): void {}
+    export function stopSpeaking(): void {}
+}
+""",
+}
+
 # declaration openers (name captured where applicable)
 DECL_RE = re.compile(
     r"^\s*(?:export\s+)?(?:declare\s+)?"
@@ -147,27 +174,42 @@ def main():
     skipped_ext = 0
     total = 0
     sidx = 0
+    needed_stubs = set()
+    bodies = []         # (rel, mdline, code) kept so stubs can be emitted first
     for f in md_files:
         for mdline, lang, code in extract_snippets(f):
             if any(ns in code for ns in SKIP_NS + tuple(args.skip_ns)):
                 skipped_ext += 1
                 continue
             total += 1
-            decls, stmts = split_declarations(code)
-            rel = str(f.relative_to(ROOT))
-            out.append(f'// SNIPPET {rel}:{mdline}\n'); cur += 1
-            out.append(f"namespace __s_{sidx} {{\n"); cur += 1
-            for name, text in decls:
-                out.append(text + "\n"); cur += text.count("\n") + 1
-            out.append("function __run(): void {\n"); cur += 1
-            start = cur
-            out.extend(s + "\n" for s in stmts); cur += len(stmts)
-            out.append("}\n}\n"); cur += 2
-            spans.append((start, start + len(stmts) - 1, rel, mdline))
-            sidx += 1
+            bodies.append((str(f.relative_to(ROOT)), mdline, code))
+            for ns in EXTERNAL_STUBS:
+                if ns in code:
+                    needed_stubs.add(ns)
+
+    for ns in needed_stubs:
+        stub = EXTERNAL_STUBS[ns]
+        out.append(f"// STUB for external package {ns}\n"); cur += 1
+        out.append(stub.lstrip("\n"))
+        cur += stub.count("\n")
+        if not stub.endswith("\n"):
+            out.append("\n"); cur += 1
+
+    for rel, mdline, code in bodies:
+        decls, stmts = split_declarations(code)
+        out.append(f'// SNIPPET {rel}:{mdline}\n'); cur += 1
+        out.append(f"namespace __s_{sidx} {{\n"); cur += 1
+        for name, text in decls:
+            out.append(text + "\n"); cur += text.count("\n") + 1
+        out.append("function __run(): void {\n"); cur += 1
+        start = cur
+        out.extend(s + "\n" for s in stmts); cur += len(stmts)
+        out.append("}\n}\n"); cur += 2
+        spans.append((start, start + len(stmts) - 1, rel, mdline))
+        sidx += 1
 
     print(f"check-tutorial-code: {total} full-program snippets from {len(md_files)} files "
-          f"({skipped_ext} skipped: external package)")
+          f"({len(needed_stubs)} stubbed, {skipped_ext} skipped: external package)")
 
     generated = "".join(out)
     original = TEST_TS.read_text(encoding="utf-8")

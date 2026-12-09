@@ -70,6 +70,41 @@ def collect_globals():
     return names
 
 
+def collect_ns_members():
+    """Map of exported member name -> namespace (e.g. Action -> robotPuPro).
+
+    Used to flag fragments whose 'missing' names are really unqualified
+    uses of namespaced API — a compile error, not a tutorial fragment.
+    """
+    members = {}
+    srcs = list((ROOT / "pxt_modules").rglob("*.ts")) + list(ROOT.glob("*.ts"))
+    ns_re = re.compile(r"^namespace\s+([A-Za-z_$][\w$]*)")
+    member_re = re.compile(
+        r"^\s*export\s+(?:const\s+enum|enum|class|interface|const|let|var|function|type)\s+([A-Za-z_$][\w$]*)")
+    for p in srcs:
+        if not p.exists():
+            continue
+        try:
+            txt = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        ns = None
+        depth = 0
+        for line in txt.splitlines():
+            m = ns_re.match(line.strip()) if depth == 0 else None
+            if m:
+                ns = m.group(1)
+            if ns:
+                mm = member_re.match(line)
+                if mm:
+                    members.setdefault(mm.group(1), ns)
+            depth += line.count("{") - line.count("}")
+            if depth <= 0:
+                ns = None
+                depth = 0
+    return members
+
+
 DECL_NAME = re.compile(
     r"\b(?:let|const|var|function\*?|class|enum|interface|type|namespace)"
     r"\s*[*]?\s*([A-Za-z_$][\w$]*)")
@@ -162,11 +197,11 @@ def used_names(code: str):
     return names
 
 
-def label_file(path: Path, globals_: set, dry_run=False):
+def label_file(path: Path, globals_: set, ns_members: dict, dry_run=False):
     lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
     out = []
     i = 0
-    stats = {"full": 0, "fragment": 0, "ignored": 0, "changed": 0}
+    stats = {"full": 0, "fragment": 0, "ignored": 0, "changed": 0, "typos": 0}
     while i < len(lines):
         line = lines[i]
         m = re.match(r"^(```)(typescript|javascript|ts|blocks)(-\w+)?\s*$", line.rstrip())
@@ -219,6 +254,14 @@ def label_file(path: Path, globals_: set, dry_run=False):
         is_frag = bool(missing) or uses_this
         new_suffix = "-fragment" if is_frag else ""
         stats["fragment" if is_frag else "full"] += 1
+        if missing:
+            typos = sorted(n for n in missing if n in ns_members)
+            extra = (f" — TYPO? needs qualifier: "
+                     + ", ".join(f"{n} -> {ns_members[n]}.{n}" for n in typos)) if typos else ""
+            print(f"  {path.relative_to(ROOT)}:{i + 1} fragment — missing: "
+                  f"{', '.join(sorted(missing))}{extra}")
+            if typos:
+                stats["typos"] += len(typos)
         new_line = f"{fence}{lang}{new_suffix}\n"
         if new_line != line:
             stats["changed"] += 1
@@ -243,16 +286,19 @@ def main():
     args = ap.parse_args()
 
     globals_ = collect_globals()
+    ns_members = collect_ns_members()
     md_files = [ROOT / f for f in args.files] if args.files else \
         sorted((ROOT / "tutorials").glob("*.md")) + [ROOT / "README.md"]
-    tot = {"full": 0, "fragment": 0, "ignored": 0, "changed": 0}
+    tot = {"full": 0, "fragment": 0, "ignored": 0, "changed": 0, "typos": 0}
     for f in md_files:
-        s = label_file(f, globals_, args.dry_run)
+        s = label_file(f, globals_, ns_members, args.dry_run)
         for k in tot:
             tot[k] += s[k]
     print(f"\nTotal: {tot['full']} full programs, {tot['fragment']} fragments, "
           f"{tot['ignored']} ignored, {tot['changed']} fences "
-          f"{'would change' if args.dry_run else 'updated'}")
+          f"{'would change' if args.dry_run else 'updated'}"
+          f"{', ' + str(tot['typos']) + ' likely-unqualified-API typo(s)' if tot['typos'] else ''}")
+    return 1 if tot["typos"] else 0
 
 
 if __name__ == "__main__":
