@@ -20,7 +20,7 @@ CogniCap is an ESP32-S3 AI camera + microphone add-on that snaps onto Robot PU's
 
 CogniCap runs all the AI on its own ESP32-S3, so the micro:bit stays free to drive the robot:
 
-- **Eyes that see**: the OV5640 camera detects faces, balls, goals, and QR cards on-device — no cloud, no app, no Wi-Fi. New objects plug into the same generic blocks.
+- **Eyes that see**: the OV5640 camera detects faces, balls, goals, and QR cards on-device — no cloud or cellphone app needed. Wi-Fi is only used by the camera's own web UI server for configuration, never for detection. New objects plug into the same generic blocks.
 - **A photographer**: `record`, `video`, and `photo` voice commands capture media to CogniCap's own microSD slot.
 - **Ears that listen**: WakeNet wake-word plus MultiNet command recognition give hands-free control — say "kick" and PU kicks.
 - **A brain that learns**: the built-in Q-table turns your reactions into rewards, so PU develops a personality the more you play.
@@ -68,6 +68,17 @@ The micro:bit polls CogniCap over I2C for object locations and voice action toke
 - **Generic object API**: `CapObject.Face`, `CapObject.Ball`, and `CapObject.Goal` are passed to the same `objectDetected`, `headTrackObject`, `followObject`, and `searchForObject` blocks. New objects can be added without adding new blocks.
 - **Service enabling by message type**: `enableDetection` uses the message type as the service key and keeps a per-service status dictionary, so services are automatically restored after a camera reboot.
 - **CogniCap class is independent of `robotPuPro`**: `class CogniCap` only handles I2C parsing and dispatch. Any `robotPuPro` calls live in separate high-level helper blocks, keeping the core driver clean and reusable.
+
+## Supported detections
+
+Every detection reports position (`x`/`y` mm), bounding box (`width`/`height`), and angles (`yaw`/`pitch`) through the same generic blocks — enable the ones you need with `enable detections`.
+
+| `CapObject` | Detects | Notes |
+|---|---|---|
+| `Face` | human faces | — |
+| `Ball` | ball for ball games | yellow ping-pong ball by default; the tracked colour can be changed in the CogniCap camera web UI over Wi-Fi |
+| `Goal` | soccer goal | white US Letter paper by default; colour configurable via the camera web UI |
+| `Qr` | QR cards | also streams the decoded text — see `QR text` / `on QR code text` |
 
 ## Blocks
 
